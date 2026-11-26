@@ -379,8 +379,8 @@ export interface ManagerApplicationRequest {
   email: string;
   phoneNumber: string;
   proposedLotName: string;
-  proposedAddress: string;
-  proposedCity: string;
+  proposedAddress?: string;
+  proposedCity?: string;
   message: string;
 }
 

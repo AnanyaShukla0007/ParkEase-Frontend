@@ -26,9 +26,6 @@ export class ManagerApplyComponent {
       fullName: ['', [Validators.required, Validators.maxLength(100)]],
       email: ['', [Validators.required, Validators.email]],
       phoneNumber: ['', [Validators.required, Validators.pattern(/^[+0-9\s-]{7,20}$/)]],
-      proposedLotName: ['', [Validators.required, Validators.maxLength(100)]],
-      proposedAddress: ['', [Validators.required, Validators.maxLength(200)]],
-      proposedCity: ['', [Validators.required, Validators.maxLength(60)]],
       message: ['', Validators.maxLength(500)]
     });
   }
@@ -37,7 +34,8 @@ export class ManagerApplyComponent {
     if (this.form.invalid) { this.form.markAllAsTouched(); return; }
     this.loading = true;
     this.error = '';
-    this.auth.applyAsManager(this.form.value).subscribe({
+    // Lot details are added by the manager after approval; backend still expects a lot name field.
+    this.auth.applyAsManager({ ...this.form.value, proposedLotName: 'Lot will be added after approval' }).subscribe({
       next: () => {
         this.loading = false;
         this.submitted = true;

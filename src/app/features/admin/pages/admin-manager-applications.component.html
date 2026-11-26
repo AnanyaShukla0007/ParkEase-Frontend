@@ -45,15 +45,15 @@
           <div class="ac-label mono">PHONE</div>
           <div class="ac-val mono">{{ a.phoneNumber }}</div>
         </div>
-        <div class="ac-det">
+        <div class="ac-det" *ngIf="a.proposedLotName && a.proposedLotName !== 'Lot will be added after approval' && a.proposedLotName !== 'Pending lot application'">
           <div class="ac-label mono">PROPOSED LOT</div>
           <div class="ac-val">{{ a.proposedLotName }}</div>
         </div>
-        <div class="ac-det">
+        <div class="ac-det" *ngIf="a.proposedCity">
           <div class="ac-label mono">CITY</div>
           <div class="ac-val">{{ a.proposedCity }}</div>
         </div>
-        <div class="ac-det">
+        <div class="ac-det" *ngIf="a.proposedAddress">
           <div class="ac-label mono">ADDRESS</div>
           <div class="ac-val">{{ a.proposedAddress }}</div>
         </div>

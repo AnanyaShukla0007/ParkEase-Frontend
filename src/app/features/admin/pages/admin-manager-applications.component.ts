@@ -56,14 +56,12 @@ export class AdminManagerApplicationsComponent implements OnInit {
   async approve(app: ManagerApplication): Promise<void> {
     const res = await this.confirm.ask({
       title: 'Approve manager application?',
-      message: `${app.fullName} will receive credentials tied to a parking lot. Confirm the lot name below — it will be used to generate the username.`,
-      confirmLabel: 'Approve & generate credentials',
-      promptDefault: app.proposedLotName,
-      promptLabel: 'Lot name (used for username)'
+      message: `${app.fullName} will become a manager and can add their own parking lot(s) after signing in.`,
+      confirmLabel: 'Approve'
     });
     if (!res.confirmed) return;
 
-    const lotName = (res.value || app.proposedLotName).trim();
+    const lotName = (app.proposedLotName || app.fullName || '').trim();
     this.actionId = app.id;
     this.auth.approveManagerApplication(app.id, lotName).subscribe({
       next: creds => {
