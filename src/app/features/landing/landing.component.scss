@@ -676,7 +676,13 @@
   .lot-floor,
   .road::before,
   .car-1::before, .car-2::before, .car-3::before { filter: none; }
-  .car { will-change: transform; transform: translateZ(0); }
+  .car { will-change: transform; transform: translateZ(0); filter: none; }
+  /* 3D-tilted glowing grid with 30 pulsing spots: very heavy on phone GPUs, barely visible */
+  .lot-horizon { display: none; }
+  .lot-grid .spot { animation: none; box-shadow: none; }
+  .dot.pulse { animation: none; }
+  .bolt, [class*='bolt'] { animation: none; }
+  .map-pin { box-shadow: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
