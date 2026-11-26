@@ -54,11 +54,17 @@ export class NearbyLotsComponent implements OnInit, AfterViewInit, OnDestroy {
       attributionControl: true
     });
 
-    // Esri World Street Map - free, no API key, full place names (CARTO now requires a key)
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
-      attribution: 'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors',
-      maxZoom: 19
-    }).addTo(this.map);
+    // Google-style hybrid: Esri satellite + road & place labels (free, no API key). Toggle to street map top-right.
+        const street = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+                attribution: 'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors',
+                maxZoom: 19
+        });
+        const satellite = L.layerGroup([
+                L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics' }),
+                L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 }),
+                L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 })
+              ]).addTo(this.map);
+        L.control.layers({ 'Satellite': satellite, 'Map': street }, {}, { position: 'topright' }).addTo(this.map);
 
     // User position
     this.userMarker = L.circleMarker([c.lat, c.lng], {
