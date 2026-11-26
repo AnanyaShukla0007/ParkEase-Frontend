@@ -6,6 +6,8 @@
 .hero {
   position: relative;
   min-height: 100vh;
+  /* Stable height on phones: 100vh changes when the browser address bar hides/shows */
+  min-height: 100svh;
   overflow: hidden;
   padding: 120px 0 0;
   background:
@@ -663,4 +665,20 @@
   color: var(--text-faint);
   font-size: .8rem;
   margin: 0;
+}
+
+
+/* ======================================================================
+   PHONES — keep the motion, drop the expensive effects that cause jank
+   ====================================================================== */
+@media (hover: none), (max-width: 900px) {
+  .skyline { animation: none; }
+  .lot-floor,
+  .road::before,
+  .car-1::before, .car-2::before, .car-3::before { filter: none; }
+  .car { will-change: transform; transform: translateZ(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skyline, .car, .lane-marks, .spot { animation: none !important; }
 }

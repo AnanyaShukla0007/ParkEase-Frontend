@@ -99,6 +99,14 @@ body::before {
   z-index: 1000;
 }
 
+/* Phones / touch devices: the full-screen blended grain layer and fixed
+   backgrounds force a full-page repaint on every scroll frame, which shows up
+   as flicker, ghosting and blurry text. Drop them on touch screens only. */
+@media (hover: none), (max-width: 900px) {
+  body { background-attachment: scroll; }
+  body::before { display: none; }
+}
+
 /* ---- Typography scale ---- */
 h1, h2, h3, h4 {
   font-family: var(--font-display);
