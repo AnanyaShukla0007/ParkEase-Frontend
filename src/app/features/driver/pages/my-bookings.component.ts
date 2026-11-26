@@ -1,5 +1,5 @@
 import { Component, OnInit } from '@angular/core';
-import { BookingService, NotificationService, PaymentService, SpotService } from '../../../core/services/api.services';
+import { BookingService, FarePreview, NotificationService, PaymentService, SpotService } from '../../../core/services/api.services';
 import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { ConfirmService } from '../../../core/services/confirm.service';
@@ -27,6 +27,9 @@ export class MyBookingsComponent implements OnInit {
   actionLoadingId: number | null = null;
   paymentLoadingId: number | null = null;
   receipt: CheckoutReceipt | null = null;
+  /** Server-side fare / payment summary per booking (paid, due, refund due) */
+  fares: Record<number, FarePreview> = {};
+  refundLoadingId: number | null = null;
 
   readonly BookingStatus = BookingStatus;
   readonly BookingType = BookingType;
@@ -58,9 +61,102 @@ export class MyBookingsComponent implements OnInit {
           .sort((a, b) => this.createdMs(b) - this.createdMs(a));
         this.sendExpiryReminders(userId);
         this.loading = false;
+        this.loadFares();
       },
       error: () => {
         this.loading = false;
+      }
+    });
+  }
+
+  /** Ask the server what is paid / owed for bookings where payment matters. */
+  private loadFares(): void {
+    const weekAgo = Date.now() - 7 * 24 * 3600_000;
+    this.bookings
+      .filter(b => b.bookingType === BookingType.PreBooking && (
+        b.status === BookingStatus.Reserved ||
+        ((b.status === BookingStatus.Completed || b.status === BookingStatus.Cancelled) &&
+          this.createdMs(b) > weekAgo)))
+      .forEach(b => this.refreshFare(b));
+  }
+
+  private refreshFare(b: Booking, after?: (f: FarePreview) => void): void {
+    this.bookings$.farePreview(b.id).subscribe({
+      next: f => { this.fares[b.id] = f; after?.(f); },
+      error: () => { /* backend still enforces the rules */ }
+    });
+  }
+
+  dueFor(b: Booking): number {
+    return Number(this.fares[b.id]?.amountDue ?? 0);
+  }
+
+  paidFor(b: Booking): number {
+    return Number(this.fares[b.id]?.paidAmount ?? 0);
+  }
+
+  refundDueFor(b: Booking): number {
+    return Number(this.fares[b.id]?.refundDue ?? 0);
+  }
+
+  /** Chip shown on each booking card. */
+  paymentChip(b: Booking): string {
+    if (b.bookingType !== BookingType.PreBooking || !this.fares[b.id]) return this.paymentLabel(b.paymentState);
+    if (b.status === BookingStatus.Reserved) {
+      return this.dueFor(b) > 0 ? `PAY ₹${this.dueFor(b)} BEFORE CHECK-IN` : 'PAID';
+    }
+    if (b.status === BookingStatus.Completed && this.refundDueFor(b) > 0) return `₹${this.refundDueFor(b)} UNUSED`;
+    return this.paidFor(b) > 0 ? 'PAID' : this.paymentLabel(b.paymentState);
+  }
+
+  /** Completed with unused prepaid time, or cancelled after paying. Server checks the rules. */
+  canRequestRefund(b: Booking): boolean {
+    if (b.bookingType !== BookingType.PreBooking || !this.fares[b.id]) return false;
+    if (b.status === BookingStatus.Completed) return this.refundDueFor(b) > 0;
+    if (b.status === BookingStatus.Cancelled) return this.paidFor(b) > 0;
+    return false;
+  }
+
+  async requestRefund(b: Booking): Promise<void> {
+    const amount = b.status === BookingStatus.Completed ? this.refundDueFor(b) : this.paidFor(b);
+    const res = await this.confirm.ask({
+      title: 'Request a refund?',
+      message: b.status === BookingStatus.Completed
+        ? `You paid more than your final fare. A refund request for ₹${amount} will be sent to the admin for approval.`
+        : `A refund request will be sent to the admin. Full refunds are only possible if you cancelled within 15 minutes of booking.`,
+      confirmLabel: 'Send refund request',
+      promptDefault: '',
+      promptLabel: 'Reason (optional)'
+    });
+    if (!res.confirmed) return;
+
+    this.refundLoadingId = b.id;
+    this.payments$.getByBooking(b.id).subscribe({
+      next: payments => {
+        const list = Array.isArray(payments) ? payments : [];
+        const paid = list
+          .filter(p => Number(p.status) === 2)
+          .sort((x, y) => Number(y.amount) - Number(x.amount))[0];
+        if (!paid) {
+          this.refundLoadingId = null;
+          this.toast.error('No refundable payment', 'There is no paid payment left on this booking.');
+          return;
+        }
+        this.payments$.refund(paid.id, res.value ?? '').subscribe({
+          next: () => {
+            this.refundLoadingId = null;
+            this.toast.success('Refund requested', 'The admin will review your request. You can track it on the Payments page.');
+            this.refreshFare(b);
+          },
+          error: err => {
+            this.refundLoadingId = null;
+            this.toast.error('Refund not possible', err.error?.message || 'Could not request a refund.');
+          }
+        });
+      },
+      error: () => {
+        this.refundLoadingId = null;
+        this.toast.error('Refund failed', 'Could not load payments for this booking.');
       }
     });
   }
@@ -114,9 +210,9 @@ export class MyBookingsComponent implements OnInit {
   }
 
   canCheckIn(b: Booking): boolean {
+    // Pre-bookings must be paid first ("pay later" = pay before check-in). Server enforces it too.
     return b.status === BookingStatus.Reserved &&
-      (b.paymentState === PaymentState.Paid ||
-        b.paymentState === PaymentState.NotRequired);
+      (b.bookingType !== BookingType.PreBooking || this.dueFor(b) <= 0);
   }
 
   canCheckOut(b: Booking): boolean {
@@ -161,14 +257,14 @@ export class MyBookingsComponent implements OnInit {
 
   canPay(b: Booking): boolean {
     return b.bookingType === BookingType.PreBooking &&
-      b.paymentState === PaymentState.Pending &&
-      b.status === BookingStatus.Reserved;
+      b.status === BookingStatus.Reserved &&
+      this.dueFor(b) > 0;
   }
 
   async cancel(b: Booking): Promise<void> {
     const res = await this.confirm.ask({
       title: 'Cancel this booking?',
-      message: `Booking #${b.id} for ${b.vehiclePlate} will be cancelled. If a refund is owed, it will be credited back automatically.`,
+      message: `Booking #${b.id} for ${b.vehiclePlate} will be cancelled. If you already paid and cancel within 15 minutes of booking, you can request a full refund (admin approves it).`,
       confirmLabel: 'Cancel booking',
       danger: true,
       promptDefault: '',
@@ -185,6 +281,7 @@ export class MyBookingsComponent implements OnInit {
         Object.assign(b, updated);
         this.actionLoadingId = null;
         this.toast.success('Booking cancelled', `#${b.id} has been cancelled.`);
+        this.refreshFare(b);
       },
       error: err => {
         this.actionLoadingId = null;
@@ -263,7 +360,30 @@ export class MyBookingsComponent implements OnInit {
     this.actionError = '';
 
     this.bookings$.farePreview(b.id).subscribe({
-      next: fare => this.completeCheckout(b, fare.finalAmount),
+      next: async fare => {
+        const due = Number(fare.amountDue ?? 0);
+        if (b.bookingType === BookingType.PreBooking && due > 0) {
+          // Stayed longer than prepaid: collect the extra before checking out.
+          const res = await this.confirm.ask({
+            title: 'Extra time used',
+            message: `Your final fare is ₹${fare.finalAmount}. You have paid ₹${fare.paidAmount ?? 0}. Pay the remaining ₹${due} to check out.`,
+            confirmLabel: `Pay ₹${due} & check out`
+          });
+          if (!res.confirmed) { this.actionLoadingId = null; return; }
+          const userId = this.auth.currentUser?.id;
+          if (!userId) { this.actionLoadingId = null; return; }
+          this.payments$.payAmount(b.id, userId, due, 'Extra time at check-out').subscribe({
+            next: () => this.completeCheckout(b, fare.finalAmount),
+            error: err => {
+              this.actionLoadingId = null;
+              this.actionError = err.error?.message || 'Payment failed.';
+              this.toast.error('Payment failed', this.actionError);
+            }
+          });
+          return;
+        }
+        this.completeCheckout(b, fare.finalAmount);
+      },
       error: () => this.completeCheckout(b)
     });
   }
@@ -278,7 +398,7 @@ export class MyBookingsComponent implements OnInit {
     this.payments$.createRazorpayOrder({
       bookingId: b.id,
       userId,
-      amount: b.estimatedAmount || 1,
+      amount: this.dueFor(b) || b.estimatedAmount || 1,
       paymentMethod: PaymentMethod.Upi,
       currency: 'INR',
       notes: 'Pre-book Razorpay payment from bookings page'
@@ -292,6 +412,7 @@ export class MyBookingsComponent implements OnInit {
           next: () => {
             b.paymentState = PaymentState.Paid;
             this.paymentLoadingId = null;
+            this.refreshFare(b);
             this.toast.success('Payment complete', `Booking #${b.id} is paid.`);
           },
           error: err => {
@@ -331,6 +452,11 @@ export class MyBookingsComponent implements OnInit {
         this.receipt = receipt;
         this.actionLoadingId = null;
         this.toast.success('Checked out', `Final fare Rs. ${receipt.finalAmount}.`);
+        this.refreshFare(b, f => {
+          if (Number(f.refundDue ?? 0) > 0) {
+            this.toast.success('You left early', `₹${f.refundDue} of your prepayment is unused — tap "Request refund" on the booking.`);
+          }
+        });
         this.printReceipt();
       },
       error: err => {

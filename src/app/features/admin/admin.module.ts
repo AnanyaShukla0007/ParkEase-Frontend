@@ -11,6 +11,7 @@ import { AdminAnalyticsComponent } from './pages/admin-analytics.component';
 import { AdminNotificationsComponent } from './pages/admin-notifications.component';
 import { AdminManagerApplicationsComponent } from './pages/admin-manager-applications.component';
 import { AdminAuditComponent } from './pages/admin-audit.component';
+import { AdminRefundsComponent } from './pages/admin-refunds.component';
 
 const routes: Routes = [
   {
@@ -22,6 +23,7 @@ const routes: Routes = [
       { path: 'manager-applications', component: AdminManagerApplicationsComponent },
       { path: 'users', component: AdminUsersComponent },
       { path: 'bookings', component: AdminBookingsComponent },
+      { path: 'refunds', component: AdminRefundsComponent },
       { path: 'analytics', component: AdminAnalyticsComponent },
       { path: 'notifications', component: AdminNotificationsComponent },
       { path: 'audit', component: AdminAuditComponent }
@@ -39,7 +41,8 @@ const routes: Routes = [
     AdminBookingsComponent,
     AdminAnalyticsComponent,
     AdminNotificationsComponent,
-    AdminAuditComponent
+    AdminAuditComponent,
+    AdminRefundsComponent
   ],
   imports: [SharedModule, RouterModule.forChild(routes)]
 })

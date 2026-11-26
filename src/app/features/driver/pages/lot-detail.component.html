@@ -63,6 +63,17 @@
       </div>
     </div>
 
+    <!-- Which vehicle are you parking? Only matching spots can be picked. -->
+    <div class="parking-as" *ngIf="vehicles.length">
+      <span class="filter-label mono">PARKING</span>
+      <select [(ngModel)]="parkingAs">
+        <option [ngValue]="v" *ngFor="let v of vehicles">
+          {{ vehicleIcon(v.vehicleType) }} {{ v.licensePlate }} — {{ vehicleTypeLabel[v.vehicleType] }}
+        </option>
+      </select>
+      <span class="sub">Spots for other vehicle types are greyed out.</span>
+    </div>
+
     <!-- Filters -->
     <div class="filters">
       <div class="filter-group">
@@ -105,7 +116,7 @@
     <div class="floor-block" *ngFor="let f of floors">
       <div class="floor-header">
         <h3>{{ f === 0 ? 'Ground floor' : 'Level ' + f }}</h3>
-        <span class="mono count">{{ spotsFor(f).length }} SPOTS</span>
+        <span class="mono count">{{ floorSummary(f) }}</span>
       </div>
 
       <div class="spot-grid">
@@ -113,9 +124,10 @@
           *ngFor="let s of spotsFor(f)"
           class="spot-cell"
           [class]="spotClass(s)"
-          [disabled]="s.status !== SpotStatus.Available"
+          [disabled]="!isSelectable(s)"
           (click)="selectSpot(s)"
-          [title]="'Spot #' + s.spotNumber + ' · ₹' + s.pricePerHour + '/hr'">
+          [title]="spotTitle(s)">
+          <span class="spot-type">{{ vehicleIcon(s.vehicleType) }}</span>
           <span class="spot-num">{{ s.spotNumber }}</span>
           <span class="spot-price mono">₹{{ s.pricePerHour }}</span>
           <span class="spot-badge" *ngIf="s.isEVCharging">⚡</span>
@@ -177,11 +189,14 @@
 
       <div class="field">
         <label>Vehicle</label>
-        <select [(ngModel)]="selectedVehicle" *ngIf="vehicles.length">
-          <option [ngValue]="v" *ngFor="let v of vehicles">
+        <select [(ngModel)]="selectedVehicle" *ngIf="matchingVehicles.length">
+          <option [ngValue]="v" *ngFor="let v of matchingVehicles">
             {{ v.licensePlate }} — {{ v.make }} {{ v.model }}{{ v.isEV ? ' ⚡' : '' }}
           </option>
         </select>
+        <p class="sub" *ngIf="vehicles.length && !matchingVehicles.length">
+          None of your vehicles fit this spot ({{ selectedSpot?.vehicleType ? vehicleTypeLabel[selectedSpot!.vehicleType] : '' }} only).
+        </p>
         <p class="sub" *ngIf="!vehicles.length">
           No vehicles yet. <a routerLink="/driver/vehicles" (click)="closeModal()">Register one</a> first.
         </p>
@@ -199,7 +214,7 @@
 
       <div class="modal-actions">
         <button class="btn ghost" (click)="closeModal()">Cancel</button>
-        <button class="btn" (click)="confirmBooking()" [disabled]="bookingLoading || !vehicles.length">
+        <button class="btn" (click)="confirmBooking()" [disabled]="bookingLoading || !matchingVehicles.length">
           <span *ngIf="!bookingLoading">Reserve spot</span>
           <span *ngIf="bookingLoading" class="mono">RESERVING...</span>
         </button>

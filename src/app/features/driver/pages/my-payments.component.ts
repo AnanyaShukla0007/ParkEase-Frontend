@@ -63,7 +63,7 @@ export class MyPaymentsComponent implements OnInit {
   get totalRefunded(): number {
     return this.payments
       .filter(p => p.status === PaymentStatus.Refunded)
-      .reduce((s, p) => s + p.amount, 0);
+      .reduce((s, p) => s + Number(p.refundAmount ?? p.amount), 0);
   }
 
   statusClass(p: Payment): string {
@@ -72,6 +72,8 @@ export class MyPaymentsComponent implements OnInit {
         return 'lime';
       case PaymentStatus.Refunded:
         return 'cyan';
+      case PaymentStatus.RefundRequested:
+        return 'amber';
       case PaymentStatus.Failed:
         return 'rose';
       default:
@@ -86,7 +88,11 @@ export class MyPaymentsComponent implements OnInit {
       case PaymentStatus.Failed:
         return 'Failed';
       case PaymentStatus.Refunded:
-        return 'Refunded';
+        return p.refundAmount != null && Number(p.refundAmount) < Number(p.amount)
+          ? `Refunded ₹${p.refundAmount}`
+          : 'Refunded';
+      case PaymentStatus.RefundRequested:
+        return `Refund ₹${p.refundAmount ?? p.amount} awaiting admin`;
       default:
         return 'Pending';
     }
@@ -149,13 +155,16 @@ export class MyPaymentsComponent implements OnInit {
   }
 
   requestRefund(p: Payment): void {
-    if (!confirm('Request a refund for this payment?')) return;
+    if (!confirm('Send a refund request to the admin?\n\nRules: full refund if you cancelled within 15 minutes of booking; after check-out, any unused prepaid amount.')) return;
 
     const reason = prompt('Refund reason (optional):') ?? '';
     this.error = '';
 
     this.pay$.refund(p.id, reason).subscribe({
-      next: updated => Object.assign(p, updated),
+      next: updated => {
+        Object.assign(p, updated);
+        alert(`Refund request for ₹${updated.refundAmount ?? p.amount} sent. The admin will review it.`);
+      },
       error: err => {
         this.error =
           err.error?.message || 'Refund request failed.';

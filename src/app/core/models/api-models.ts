@@ -253,6 +253,8 @@ export interface CreateBookingRequest {
   endTimeUtc: string;
   estimatedAmount: number;
   notes: string;
+  /** Must match the spot's vehicle type */
+  vehicleType?: VehicleTypeEnum;
 }
 
 // ------- Payment -------
@@ -268,7 +270,8 @@ export enum PaymentStatus {
   Pending = 1,
   Paid = 2,
   Failed = 3,
-  Refunded = 4
+  Refunded = 4,
+  RefundRequested = 5
 }
 
 export interface Payment {
@@ -284,6 +287,9 @@ export interface Payment {
   notes?: string | null;
   paidAtUtc?: string | null;
   refundedAtUtc?: string | null;
+  refundAmount?: number | null;
+  refundReason?: string | null;
+  refundRequestedAtUtc?: string | null;
   createdAtUtc: string;
   updatedAtUtc?: string | null;
   mode?: string;

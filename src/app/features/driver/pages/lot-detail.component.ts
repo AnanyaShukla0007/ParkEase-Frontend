@@ -9,7 +9,8 @@ import {
 } from '../../../core/services/api.services';
 import {
   ParkingLot, ParkingSpot, SpotType, SpotStatus, SpotTypeLabel,
-  Vehicle, BookingType, Booking, MockRazorpayOrderResponse, PaymentMethod
+  Vehicle, BookingType, Booking, MockRazorpayOrderResponse, PaymentMethod,
+  VehicleTypeEnum, VehicleTypeLabel
 } from '../../../core/models/api-models';
 import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
@@ -37,6 +38,10 @@ export class LotDetailComponent implements OnInit {
   showBookingModal = false;
   selectedSpot: ParkingSpot | null = null;
   selectedVehicle: Vehicle | null = null;
+  /** The vehicle the driver is parking - only spots of its type can be selected. */
+  parkingAs: Vehicle | null = null;
+  readonly VehicleTypeEnum = VehicleTypeEnum;
+  readonly vehicleTypeLabel = VehicleTypeLabel;
   bookingType: BookingType = BookingType.PreBooking;
   startTime = '';
   endTime = '';
@@ -95,6 +100,7 @@ export class LotDetailComponent implements OnInit {
       this.lot = res.lot;
       this.spots = res.spots || [];
       this.vehicles = res.vehicles || [];
+      this.parkingAs = this.vehicles[0] ?? null;
     });
 
     // Prefill booking times
@@ -133,9 +139,44 @@ export class LotDetailComponent implements OnInit {
     );
   }
 
+  vehicleIcon(t: VehicleTypeEnum | number | undefined): string {
+    return t === VehicleTypeEnum.TwoWheeler ? '🏍' : t === VehicleTypeEnum.Heavy ? '🚚' : '🚗';
+  }
+
+  /** Does this spot fit the vehicle the driver is parking? (Guests see everything.) */
+  fitsVehicle(s: ParkingSpot): boolean {
+    if (!this.parkingAs || !s.vehicleType) return true;
+    return Number(s.vehicleType) === Number(this.parkingAs.vehicleType);
+  }
+
+  isSelectable(s: ParkingSpot): boolean {
+    return s.status === SpotStatus.Available && this.fitsVehicle(s);
+  }
+
+  spotTitle(s: ParkingSpot): string {
+    const forType = `For ${this.vehicleTypeLabel[s.vehicleType as VehicleTypeEnum] ?? 'vehicles'}`;
+    const base = `Spot #${s.spotNumber} · ₹${s.pricePerHour}/hr · ${forType}`;
+    return this.fitsVehicle(s) ? base : `${base} — doesn't fit your ${this.parkingAs?.licensePlate}`;
+  }
+
+  /** e.g. "🚗 8 free · 🏍 5 free" for a floor */
+  floorSummary(floor: number): string {
+    const free = this.spots.filter(s => s.floor === floor && s.status === SpotStatus.Available);
+    const types = [...new Set(free.map(s => Number(s.vehicleType || VehicleTypeEnum.FourWheeler)))].sort();
+    if (!types.length) return 'FULL';
+    return types.map(t => `${this.vehicleIcon(t)} ${free.filter(s => Number(s.vehicleType || 2) === t).length} free`).join(' · ');
+  }
+
+  /** Vehicles that can use the selected spot. */
+  get matchingVehicles(): Vehicle[] {
+    if (!this.selectedSpot?.vehicleType) return this.vehicles;
+    return this.vehicles.filter(v => Number(v.vehicleType) === Number(this.selectedSpot!.vehicleType));
+  }
+
   spotClass(s: ParkingSpot): string {
     const base = `spot status-${s.status}`;
     const extras = [];
+    if (!this.fitsVehicle(s)) extras.push('wrong-type');
     if (s.isEVCharging) extras.push('ev');
     if (s.isHandicapped) extras.push('handi');
     if (this.selectedSpot?.spotId === s.spotId) extras.push('selected');
@@ -144,13 +185,20 @@ export class LotDetailComponent implements OnInit {
 
   selectSpot(s: ParkingSpot): void {
     if (s.status !== SpotStatus.Available) return;
+    if (!this.fitsVehicle(s)) {
+      this.toast.info('Spot not for your vehicle',
+        `This spot is for ${this.vehicleTypeLabel[s.vehicleType as VehicleTypeEnum]}s. Pick a ${this.vehicleIcon(this.parkingAs?.vehicleType)} spot or change your vehicle above.`);
+      return;
+    }
     if (!this.auth.isLoggedIn) {
       this.toast.info('Sign in required', 'You can browse as a guest, but reservations need a driver account.');
       this.router.navigate(['/login']);
       return;
     }
     this.selectedSpot = s;
-    this.selectedVehicle = this.vehicles[0] ?? null;
+    this.selectedVehicle = this.parkingAs && this.fitsVehicle(s)
+      ? this.parkingAs
+      : (this.matchingVehicles[0] ?? null);
     this.bookingError = '';
     this.bookingSuccess = false;
     this.paymentError = '';
@@ -188,6 +236,11 @@ export class LotDetailComponent implements OnInit {
 
   confirmBooking(): void {
     if (!this.selectedSpot || !this.selectedVehicle || !this.lot || !this.auth.currentUser) return;
+    if (this.selectedSpot.vehicleType &&
+        Number(this.selectedSpot.vehicleType) !== Number(this.selectedVehicle.vehicleType)) {
+      this.bookingError = `This spot is only for ${this.vehicleTypeLabel[this.selectedSpot.vehicleType]}s.`;
+      return;
+    }
     if (new Date(this.endTime) <= new Date(this.startTime)) {
       this.bookingError = 'End time must be after start time.';
       return;
@@ -202,6 +255,7 @@ export class LotDetailComponent implements OnInit {
       spotId: this.selectedSpot.spotId,
       vehicleId: this.selectedVehicle.vehicleId,
       vehiclePlate: this.selectedVehicle.licensePlate,
+      vehicleType: this.selectedVehicle.vehicleType,
       bookingType: this.bookingType,
       startTimeUtc: new Date(this.startTime).toISOString(),
       endTimeUtc: new Date(this.endTime).toISOString(),

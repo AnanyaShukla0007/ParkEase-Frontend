@@ -25,9 +25,9 @@
           <span class="chip mono">#{{ b.id }}</span>
           <span class="chip" *ngIf="b.bookingType === BookingType.PreBooking">PRE-BOOK</span>
           <span class="chip" *ngIf="b.bookingType === BookingType.WalkIn">WALK-IN</span>
-          <span class="chip mono" [class.amber]="b.paymentState === PaymentState.Pending"
-                [class.lime]="b.paymentState === PaymentState.Paid">
-            {{ paymentLabel(b.paymentState) }}
+          <span class="chip mono" [class.amber]="dueFor(b) > 0 || b.paymentState === PaymentState.Pending"
+                [class.lime]="(fares[b.id] && dueFor(b) <= 0 && paidFor(b) > 0) || b.paymentState === PaymentState.Paid">
+            {{ paymentChip(b) }}
           </span>
         </div>
         <div class="bc-amount">
@@ -56,9 +56,12 @@
         </div>
       </div>
 
-      <div class="bc-actions" *ngIf="canPay(b) || canEdit(b) || canCheckIn(b) || canCheckOut(b) || canCancel(b)">
+      <div class="bc-actions" *ngIf="canPay(b) || canEdit(b) || canCheckIn(b) || canCheckOut(b) || canCancel(b) || canRequestRefund(b)">
         <button *ngIf="canPay(b)" class="btn sm" (click)="payNow(b)" [disabled]="paymentLoadingId === b.id">
-          {{ paymentLoadingId === b.id ? '...' : 'Pay now' }}
+          {{ paymentLoadingId === b.id ? '...' : 'Pay ₹' + dueFor(b) + ' now' }}
+        </button>
+        <button *ngIf="canRequestRefund(b)" class="btn ghost sm" (click)="requestRefund(b)" [disabled]="refundLoadingId === b.id">
+          {{ refundLoadingId === b.id ? '...' : 'Request refund' }}
         </button>
         <button *ngIf="canCheckIn(b)" class="btn cyan sm" (click)="checkIn(b)" [disabled]="actionLoadingId === b.id">
           {{ actionLoadingId === b.id ? '...' : 'Check in' }}

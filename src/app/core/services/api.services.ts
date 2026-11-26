@@ -163,21 +163,21 @@ export class BookingService {
       .pipe(switchMap(() => this.getById(id)));
   }
 
-  farePreview(id: number): Observable<{
-    estimatedAmount: number;
-    finalAmount: number;
-    lateFee?: number;
-    billableHours?: number;
-  }> {
-    return this.http.get<{
-      estimatedAmount: number;
-      finalAmount: number;
-      lateFee?: number;
-      billableHours?: number;
-    }>(
+  farePreview(id: number): Observable<FarePreview> {
+    return this.http.get<FarePreview>(
       `${this.base}/${id}/fare-preview`
     );
   }
+}
+
+export interface FarePreview {
+  estimatedAmount: number;
+  finalAmount: number;
+  paidAmount?: number | null;
+  amountDue?: number;
+  refundDue?: number;
+  lateFee?: number;
+  billableHours?: number;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -279,8 +279,34 @@ export class PaymentService {
     });
   }
 
+  /** Sends a refund request to the admin (amount is calculated by the server). */
   refund(id: number, reason: string): Observable<Payment> {
     return this.http.put<Payment>(`${this.base}/${id}/refund`, { reason });
+  }
+
+  refundRequests(): Observable<Payment[]> {
+    return this.http.get<Payment[]>(`${this.base}/refund-requests`);
+  }
+
+  approveRefund(id: number): Observable<Payment> {
+    return this.http.put<Payment>(`${this.base}/${id}/refund/approve`, {});
+  }
+
+  rejectRefund(id: number, reason: string): Observable<Payment> {
+    return this.http.put<Payment>(`${this.base}/${id}/refund/reject`, { reason });
+  }
+
+  /** Create + capture a payment (UPI) for a booking. */
+  payAmount(bookingId: number, userId: number, amount: number, notes: string): Observable<PaymentSagaResponse> {
+    return this.createRazorpayOrder({
+      bookingId, userId, amount, paymentMethod: PaymentMethod.Upi, currency: 'INR', notes
+    }).pipe(
+      switchMap(order => this.confirmRazorpayPayment({
+        paymentId: order.payment.id,
+        razorpayOrderId: order.order.id,
+        notes
+      }))
+    );
   }
 
   private localOrder(payment: Payment): MockRazorpayOrderResponse {
