@@ -54,10 +54,10 @@ export class NearbyLotsComponent implements OnInit, AfterViewInit, OnDestroy {
       attributionControl: true
     });
 
-    // CARTO Voyager dark — free + no API key, fits the aesthetic
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png', {
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
-      maxZoom: 19
+    // Esri World Dark Gray - free, no API key (CARTO now requires a key)
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+      attribution: 'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors',
+      maxNativeZoom: 16, maxZoom: 19
     }).addTo(this.map);
 
     // User position
