@@ -22,6 +22,7 @@ import { AppRoutingModule } from './app-routing.module';
 
 import { AuthInterceptor } from './core/interceptors/auth.interceptor';
 import { EnvelopeInterceptor } from './core/interceptors/envelope.interceptor';
+import { WakeRetryInterceptor } from './core/interceptors/wake-retry.interceptor';
 
 import { LandingComponent } from './features/landing/landing.component';
 import { LoginComponent } from './features/auth/login.component';
@@ -70,6 +71,12 @@ import { environment } from '../environments/environment';
           }
         ]
       } as SocialAuthServiceConfig
+    },
+
+    {
+      provide: HTTP_INTERCEPTORS,
+      useClass: WakeRetryInterceptor,
+      multi: true
     },
 
     {
