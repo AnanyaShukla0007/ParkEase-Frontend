@@ -20,6 +20,8 @@ export class NearbyLotsComponent implements OnInit, AfterViewInit, OnDestroy {
   error = '';
   hoveredId: number | null = null;
 
+  get isFallback(): boolean { return this.geo.isFallback(this.coords); }
+
   // Filter state
   filter: 'ALL' | 'OPEN' | 'NEARBY' = 'ALL';
 
@@ -47,9 +49,10 @@ export class NearbyLotsComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private initMap(c: Coords): void {
+    const noLocation = this.geo.isFallback(c);
     this.map = L.map(this.mapEl.nativeElement, {
       center: [c.lat, c.lng],
-      zoom: 13,
+      zoom: noLocation ? 2 : 13,
       zoomControl: true,
       attributionControl: true
     });
@@ -66,7 +69,8 @@ export class NearbyLotsComponent implements OnInit, AfterViewInit, OnDestroy {
               ]).addTo(this.map);
         L.control.layers({ 'Satellite': satellite, 'Map': street }, {}, { position: 'topright' }).addTo(this.map);
 
-    // User position
+    // User position (skipped when location is unknown)
+    if (noLocation) return;
     this.userMarker = L.circleMarker([c.lat, c.lng], {
       radius: 10,
       fillColor: '#5eead4',
@@ -135,6 +139,12 @@ export class NearbyLotsComponent implements OnInit, AfterViewInit, OnDestroy {
 
       this.markers.set(lot.id, marker);
     });
+
+    // Location unknown: zoom the map to show every lot instead of a fixed city.
+    if (this.geo.isFallback(this.coords) && this.markers.size) {
+      const bounds = L.latLngBounds([...this.markers.values()].map(m => m.getLatLng()));
+      this.map.fitBounds(bounds, { padding: [40, 40], maxZoom: 13 });
+    }
   }
 
   focusLot(lot: NearbyParkingLot): void {

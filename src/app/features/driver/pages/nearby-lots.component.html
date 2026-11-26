@@ -6,9 +6,12 @@
       <p class="sub" *ngIf="!auth.isLoggedIn">
         Guest mode lets you browse availability. Sign in when you want to reserve or check in.
       </p>
-      <p class="sub" *ngIf="coords">
+      <p class="sub" *ngIf="coords && !isFallback">
         <span class="mono">{{ coords.lat.toFixed(4) }}, {{ coords.lng.toFixed(4) }}</span>
         - sorted by distance from your position.
+      </p>
+      <p class="sub" *ngIf="isFallback">
+        Location is off — showing all parking lots. Allow location access to sort by distance.
       </p>
     </div>
 

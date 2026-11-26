@@ -21,8 +21,15 @@ export class GeolocationService {
   private readonly _coords$ = new BehaviorSubject<Coords | null>(null);
   readonly coords$: Observable<Coords | null> = this._coords$.asObservable();
 
-  /** Mathura default, used when the user declines permission */
-  readonly fallback: Coords = { lat: 27.4924, lng: 77.6737 };
+  /**
+   * Neutral world-centre default, used when the user declines permission.
+   * Not tied to any city — pages detect it with isFallback() and show all lots instead.
+   */
+  readonly fallback: Coords = { lat: 20, lng: 0 };
+
+  isFallback(c: Coords | null | undefined): boolean {
+    return !!c && c.lat === this.fallback.lat && c.lng === this.fallback.lng;
+  }
 
   get lastKnown(): Coords | null { return this._coords$.value; }
 

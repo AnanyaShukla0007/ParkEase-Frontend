@@ -19,12 +19,12 @@ export class LandingComponent {
 
   // Simulated live city bar chart
   readonly cities = [
-    { name: 'Mathura',   occ: 72 },
-    { name: 'Agra',      occ: 88 },
-    { name: 'Delhi',     occ: 94 },
-    { name: 'Gurugram',  occ: 81 },
-    { name: 'Noida',     occ: 66 },
-    { name: 'Jaipur',    occ: 54 }
+    { name: 'New York',  occ: 91 },
+    { name: 'London',    occ: 84 },
+    { name: 'Dubai',     occ: 72 },
+    { name: 'Mumbai',    occ: 94 },
+    { name: 'Singapore', occ: 66 },
+    { name: 'Sydney',    occ: 58 }
   ];
 
   readonly steps = [
