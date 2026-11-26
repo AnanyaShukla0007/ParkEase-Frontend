@@ -54,10 +54,10 @@ export class NearbyLotsComponent implements OnInit, AfterViewInit, OnDestroy {
       attributionControl: true
     });
 
-    // Esri World Dark Gray - free, no API key (CARTO now requires a key)
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+    // Esri World Street Map - free, no API key, full place names (CARTO now requires a key)
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
       attribution: 'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors',
-      maxNativeZoom: 16, maxZoom: 19
+      maxZoom: 19
     }).addTo(this.map);
 
     // User position
